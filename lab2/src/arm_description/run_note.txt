@@ -1,0 +1,121 @@
+****Build and run (repeat after every change)
+
+cd ~/arm_ws
+colcon build --symlink-install
+source install/setup.bash
+ros2 launch arm_description display.launch.py
+
+5. Checks (in a second terminal)
+
+source ~/arm_ws/install/setup.bash
+ros2 topic list                      # expect /joint_states and /robot_description
+ros2 topic echo /joint_states --once
+
+
+6. Gazebo stage
+
+6.1 Rename the URDF to xacro:
+cd ~/arm_ws/src/arm_description
+mv urdf/arm.urdf urdf/arm.urdf.xacro
+mkdir -p config
+*********************************************
+6.2 Change the first lines of arm.urdf.xacro to:
+
+<?xml version="1.0"?>
+<robot name="arm" xmlns:xacro="http://www.ros.org/wiki/xacro">
+***********************************************************
+6.3 Then paste this block just before the closing </robot>:
+
+  <!-- ===== ros2_control: tells the controller manager which joints exist ===== -->
+  <ros2_control name="GazeboSystem" type="system">
+    <hardware>
+      <plugin>gz_ros2_control/GazeboSimSystem</plugin>
+    </hardware>
+
+    <joint name="joint1">
+      <command_interface name="position"/>
+      <state_interface name="position"/>
+      <state_interface name="velocity"/>
+    </joint>
+    <joint name="joint2">
+      <command_interface name="position"/>
+      <state_interface name="position"/>
+      <state_interface name="velocity"/>
+    </joint>
+    <joint name="joint3">
+      <command_interface name="position"/>
+      <state_interface name="position"/>
+      <state_interface name="velocity"/>
+    </joint>
+    <joint name="joint4">
+      <command_interface name="position"/>
+      <state_interface name="position"/>
+      <state_interface name="velocity"/>
+    </joint>
+  </ros2_control>
+
+  <!-- ===== Gazebo plugin: runs the controller manager inside gz sim ===== -->
+  <gazebo>
+    <plugin filename="gz_ros2_control-system"
+            name="gz_ros2_control::GazeboSimROS2ControlPlugin">
+      <parameters>$(find arm_description)/config/controllers.yaml</parameters>
+    </plugin>
+  </gazebo>
+  *************************************************************8
+
+  6.4 Update display.launch.py
+
+  import xacro   # add at the top
+
+urdf = os.path.join(pkg, 'urdf', 'arm.urdf.xacro')
+robot_desc = xacro.process_file(urdf).toxml()
+*********************************************************
+6.5 Controller config: config/controllers.yaml
+
+controller_manager:
+  ros__parameters:
+    update_rate: 100
+    use_sim_time: true
+
+    joint_state_broadcaster:
+      type: joint_state_broadcaster/JointStateBroadcaster
+
+    arm_controller:
+      type: joint_trajectory_controller/JointTrajectoryController
+
+arm_controller:
+  ros__parameters:
+    joints:
+      - joint1
+      - joint2
+      - joint3
+      - joint4
+    command_interfaces:
+      - position
+    state_interfaces:
+      - position
+      - velocity
+**************************************************
+
+6.6 Install the new folder, build, run
+
+In CMakeLists.txt, update the install line to include config:
+
+install(DIRECTORY urdf launch rviz config DESTINATION share/${PROJECT_NAME})
+********************************************************
+
+6.7 back to terminal and leave it open
+
+cd ~/arm_ws
+colcon build --symlink-install
+source install/setup.bash
+ros2 launch arm_description gazebo.launch.py
+*****************************************************
+
+6.8 another terminal 
+
+ros2 pkg list | grep -E "controller_manager|joint_trajectory_controller|joint_state_broadcaster|gz_ros2_control|ros_gz_sim"
+source ~/arm_ws/install/setup.bash
+ros2 control list_controllers
+ros2 topic pub --once /arm_controller/joint_trajectory trajectory_msgs/msg/JointTrajectory \
+"{joint_names: [joint1, joint2, joint3, joint4], points: [{positions: [0.5, 0.3, -0.3, 0.2], time_from_start: {sec: 2}}]}"
