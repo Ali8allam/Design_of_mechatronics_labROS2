@@ -1,0 +1,23 @@
+controller_manager:
+  ros__parameters:
+    update_rate: 100
+    use_sim_time: true
+
+    joint_state_broadcaster:
+      type: joint_state_broadcaster/JointStateBroadcaster # publishes /joint_states, which is what makes RViz follow Gazebo.
+
+    arm_controller:
+      type: joint_trajectory_controller/JointTrajectoryController # "topic"  this line changed to reflect the correct controller type
+
+arm_controller:
+  ros__parameters:
+    joints:
+      - joint1
+      - joint2
+      - joint3
+      - joint4
+    command_interfaces:
+      - position
+    state_interfaces:
+      - position
+      - velocity
